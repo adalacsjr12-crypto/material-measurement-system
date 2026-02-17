@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Medição de Materiais</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>📐 Sistema de Medição de Materiais</h1>
+            <p>Registre medições e acompanhe em tempo real</p>
+            <div class="period-selector">
+                <select id="filterMonth" onchange="applyFilters()">
+                    <option value="">Todos os Meses</option>
+                    <option value="01">Janeiro</option>
+                    <option value="02">Fevereiro</option>
+                    <option value="03">Março</option>
+                    <option value="04">Abril</option>
+                    <option value="05">Maio</option>
+                    <option value="06">Junho</option>
+                    <option value="07">Julho</option>
+                    <option value="08">Agosto</option>
+                    <option value="09">Setembro</option>
+                    <option value="10">Outubro</option>
+                    <option value="11">Novembro</option>
+                    <option value="12">Dezembro</option>
+                </select>
+                <select id="filterYear" onchange="applyFilters()">
+                    <option value="">Todos os Anos</option>
+                </select>
+            </div>
+        </header>
+
+        <!-- Dashboard KPIs -->
+        <div class="dashboard-kpis">
+            <div class="kpi-card kpi-primary">
+                <div class="kpi-icon">💰</div>
+                <div class="kpi-content">
+                    <div class="kpi-label">Total Geral</div>
+                    <div class="kpi-value" id="kpiTotal">R$ 0,00</div>
+                    <div class="kpi-trend" id="kpiTotalTrend"></div>
+                </div>
+            </div>
+            <div class="kpi-card kpi-success">
+                <div class="kpi-icon">📦</div>
+                <div class="kpi-content">
+                    <div class="kpi-label">Medições</div>
+                    <div class="kpi-value" id="kpiCount">0</div>
+                    <div class="kpi-trend" id="kpiCountTrend"></div>
+                </div>
+            </div>
+            <div class="kpi-card kpi-info">
+                <div class="kpi-icon">📊</div>
+                <div class="kpi-content">
+                    <div class="kpi-label">Média por Medição</div>
+                    <div class="kpi-value" id="kpiAverage">R$ 0,00</div>
+                </div>
+            </div>
+            <div class="kpi-card kpi-warning">
+                <div class="kpi-icon">🏢</div>
+                <div class="kpi-content">
+                    <div class="kpi-label">Gerências Ativas</div>
+                    <div class="kpi-value" id="kpiGerencias">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Charts -->
+        <div class="dashboard-charts">
+            <div class="chart-card chart-large">
+                <h3>📈 Evolução Mensal</h3>
+                <canvas id="monthlyChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>🎯 Distribuição por Gerência</h3>
+                <canvas id="gerenciaChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>👷 Top 5 Técnicos</h3>
+                <canvas id="tecnicoChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>📍 Top 5 Locais</h3>
+                <canvas id="localChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Formulário de Entrada Rápida -->
+        <div class="quick-entry">
+            <h2>⚡ Entrada Rápida</h2>
+            <form id="quickForm">
+                <div class="period-inputs">
+                    <div class="period-group">
+                        <label>📅 Período de Referência</label>
+                        <div class="period-flex">
+                            <select id="quickMes" required>
+                                <option value="">Mês</option>
+                                <option value="01">Janeiro</option>
+                                <option value="02">Fevereiro</option>
+                                <option value="03">Março</option>
+                                <option value="04">Abril</option>
+                                <option value="05">Maio</option>
+                                <option value="06">Junho</option>
+                                <option value="07">Julho</option>
+                                <option value="08">Agosto</option>
+                                <option value="09">Setembro</option>
+                                <option value="10">Outubro</option>
+                                <option value="11">Novembro</option>
+                                <option value="12">Dezembro</option>
+                            </select>
+                            <input type="number" id="quickAno" placeholder="Ano" min="2020" max="2099" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="quick-grid">
+                    <input type="text" id="quickTecnico" placeholder="Técnico" required>
+                    <input type="text" id="quickOrdem" placeholder="Ordem (OM)" required>
+                    <input type="text" id="quickLocal" placeholder="Local" required>
+                    <select id="quickGerencia" required>
+                        <option value="">Gerência</option>
+                        <option value="Subestação">Subestação</option>
+                        <option value="Hidráulica">Hidráulica</option>
+                        <option value="Refrigeração">Refrigeração</option>
+                        <option value="Elétrica">Elétrica</option>
+                    </select>
+                    <input type="text" id="quickAssinado" placeholder="Assinado por" required>
+                </div>
+
+                <div class="material-quick">
+                    <input type="text" id="quickMaterial" placeholder="Material Aplicado" required>
+                    <input type="number" id="quickQtd" placeholder="Qtd" min="0.01" step="0.01" required>
+                    <input type="text" id="quickUnidade" placeholder="Unidade (ex: KG, L, UN)" value="UN">
+                    <input type="number" id="quickPreco" placeholder="R$ Unitário" step="0.01" min="0" required>
+                    <button type="submit" class="btn-quick">➕ Adicionar</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Tabela de Medições -->
+        <div class="measurements-table">
+            <div class="table-header">
+                <h2>📊 Medições Registradas</h2>
+                <div class="table-actions">
+                    <button onclick="clearAllMeasurements()" class="btn-clear">🗑️ Limpar Tudo</button>
+                    <button onclick="exportToExcel()" class="btn-export-main">📥 Exportar para Excel</button>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table id="measurementsTable">
+                    <thead>
+                        <tr>
+                            <th>Período</th>
+                            <th>Data</th>
+                            <th>Técnico</th>
+                            <th>OM</th>
+                            <th>Local</th>
+                            <th>Gerência</th>
+                            <th>Material</th>
+                            <th>Qtd</th>
+                            <th>Unid.</th>
+                            <th>R$ Unit.</th>
+                            <th>R$ Total</th>
+                            <th>Assinado</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="measurementsBody">
+                        <tr class="empty-state">
+                            <td colspan="13">Nenhuma medição registrada ainda. Use o formulário acima para começar.</td>
+                        </tr>
+                    </tbody>
+                    <tfoot id="measurementsFooter" style="display:none;">
+                        <tr class="total-row">
+                            <td colspan="10"><strong>TOTAL GERAL:</strong></td>
+                            <td id="totalGeral"><strong>R$ 0,00</strong></td>
+                            <td colspan="2"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>

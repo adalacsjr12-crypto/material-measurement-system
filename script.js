@@ -495,3 +495,196 @@ function showToast(message) {
         setTimeout(() => toast.remove(), 300);
     }, 3000);
 }
+
+// ========== GOOGLE SHEETS SYNC ==========
+
+function openSyncConfig() {
+    const modal = document.getElementById('syncModal');
+    modal.style.display = 'flex';
+
+    // Carregar URL salva
+    const savedUrl = localStorage.getItem('sheetsUrl');
+    if (savedUrl) {
+        document.getElementById('sheetsUrl').value = savedUrl;
+    }
+}
+
+function closeSyncConfig() {
+    document.getElementById('syncModal').style.display = 'none';
+}
+
+function saveSyncConfig() {
+    const url = document.getElementById('sheetsUrl').value.trim();
+
+    if (!url) {
+        showSyncStatus('❌ Por favor, insira a URL do Google Apps Script', 'error');
+        return;
+    }
+
+    if (!url.includes('script.google.com')) {
+        showSyncStatus('❌ URL inválida. Deve ser do Google Apps Script', 'error');
+        return;
+    }
+
+    localStorage.setItem('sheetsUrl', url);
+    showSyncStatus('✅ Configuração salva com sucesso!', 'success');
+
+    setTimeout(() => {
+        closeSyncConfig();
+    }, 1500);
+}
+
+async function testConnection() {
+    const url = document.getElementById('sheetsUrl').value.trim();
+
+    if (!url) {
+        showSyncStatus('❌ Por favor, insira a URL primeiro', 'error');
+        return;
+    }
+
+    showSyncStatus('🔍 Testando conexão...', 'info');
+
+    try {
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (data.success !== undefined) {
+            showSyncStatus('✅ Conexão bem-sucedida!', 'success');
+        } else {
+            showSyncStatus('⚠️ Resposta inesperada. Verifique a URL', 'warning');
+        }
+    } catch (error) {
+        showSyncStatus('❌ Erro na conexão: ' + error.message, 'error');
+    }
+}
+
+function showSyncStatus(message, type) {
+    const statusDiv = document.getElementById('syncStatus');
+    statusDiv.textContent = message;
+    statusDiv.className = 'sync-status ' + type;
+}
+
+async function syncNow() {
+    const url = localStorage.getItem('sheetsUrl');
+
+    if (!url) {
+        showToast('⚠️ Configure a sincronização primeiro (botão ⚙️)');
+        openSyncConfig();
+        return;
+    }
+
+    const syncButton = document.getElementById('syncButton');
+    const syncIcon = document.getElementById('syncIcon');
+    const syncText = document.getElementById('syncText');
+
+    // Indicador de loading
+    syncButton.disabled = true;
+    syncIcon.textContent = '⏳';
+    syncText.textContent = 'Sincronizando...';
+
+    try {
+        // 1. Buscar dados do Google Sheets
+        const getResponse = await fetch(url);
+        const getData = await getResponse.json();
+
+        if (getData.success && getData.data) {
+            // Mesclar dados
+            const sheetsMeasurements = getData.data.filter(m => m.ID); // Filtrar linhas vazias
+            const localMeasurements = measurements;
+
+            // Criar mapa de IDs
+            const mergedMap = new Map();
+
+            // Adicionar dados locais
+            localMeasurements.forEach(m => {
+                mergedMap.set(m.id, m);
+            });
+
+            // Adicionar/atualizar com dados do Sheets
+            sheetsMeasurements.forEach(m => {
+                const measurement = {
+                    id: m.ID || m.id,
+                    mes: m.Mês || m.mes,
+                    ano: m.Ano || m.ano,
+                    periodo: m.Período || m.periodo,
+                    data: m.Data || m.data,
+                    tecnico: m.Técnico || m.tecnico,
+                    ordem: m.Ordem || m.ordem,
+                    local: m.Local || m.local,
+                    gerencia: m.Gerência || m.gerencia,
+                    material: m.Material || m.material,
+                    quantidade: parseFloat(m.Quantidade || m.quantidade),
+                    unidade: m.Unidade || m.unidade,
+                    preco: parseFloat(m.Preço || m.preco),
+                    total: parseFloat(m.Total || m.total),
+                    assinado: m.Assinado || m.assinado
+                };
+                mergedMap.set(measurement.id, measurement);
+            });
+
+            measurements = Array.from(mergedMap.values());
+        }
+
+        // 2. Enviar dados mesclados de volta para o Sheets
+        const postResponse = await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(measurements)
+        });
+
+        // Salvar localmente
+        localStorage.setItem('measurements', JSON.stringify(measurements));
+
+        // Atualizar interface
+        loadMeasurements();
+        updateDashboard();
+
+        syncIcon.textContent = '✅';
+        syncText.textContent = 'Sincronizado!';
+        showToast('✅ Dados sincronizados com sucesso!');
+
+        setTimeout(() => {
+            syncIcon.textContent = '🔄';
+            syncText.textContent = 'Sync';
+            syncButton.disabled = false;
+        }, 2000);
+
+    } catch (error) {
+        syncIcon.textContent = '❌';
+        syncText.textContent = 'Erro';
+        showToast('❌ Erro na sincronização: ' + error.message);
+
+        setTimeout(() => {
+            syncIcon.textContent = '🔄';
+            syncText.textContent = 'Sync';
+            syncButton.disabled = false;
+        }, 3000);
+    }
+}
+
+function viewGuide() {
+    window.open('https://github.com/adalacsjr12-crypto/material-measurement-system#sincronização-google-sheets', '_blank');
+}
+
+// Auto-sync após adicionar medição
+const originalHandleQuickEntry = handleQuickEntry;
+handleQuickEntry = function (e) {
+    originalHandleQuickEntry(e);
+
+    // Auto-sync se configurado
+    const url = localStorage.getItem('sheetsUrl');
+    if (url) {
+        setTimeout(() => syncNow(), 1000);
+    }
+};
+
+// Fechar modal ao clicar fora
+window.onclick = function (event) {
+    const modal = document.getElementById('syncModal');
+    if (event.target === modal) {
+        closeSyncConfig();
+    }
+};

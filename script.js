@@ -81,6 +81,12 @@ function handleQuickEntry(e) {
 
     // Feedback visual
     showToast('✅ Medição adicionada! Dashboard atualizado.');
+
+    // Auto-sync se configurado
+    const sheetsUrl = localStorage.getItem('sheetsUrl');
+    if (sheetsUrl) {
+        setTimeout(() => syncNow(), 1000);
+    }
 }
 
 function getFilteredMeasurements() {
